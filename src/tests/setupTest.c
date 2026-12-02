@@ -49,5 +49,5 @@ int main(void)
         printf("WSA startup failed. error no: %d\n", error);
         return 1;
     }
-
+    broadcastTest();
 }
