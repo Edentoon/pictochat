@@ -25,9 +25,11 @@ void broadcastTest(void)
             printf("received ip address: %lu\n username: %s", broadcast_ip, username);
     }
     else 
+    {
         printf("enter username: ");
         scanf("%s", username);
         broadcastIP(PORT_NUMBER, username);
+    }    
 }
 
 

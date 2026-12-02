@@ -133,14 +133,6 @@ void broadcastIP(const int PORT_NUMBER, char* username)
         return;
     }
     
-    // set socket options to allow broadcast and disable loopback
-    int broadcast_opt = 1;
-    int opt_error = setsockopt(sock, SOL_SOCKET, SO_BROADCAST, (void *)&broadcast_opt, sizeof(broadcast_opt));
-    if (opt_error < 0)
-    {
-        printf("setsockopt failed, error: %d\n", WSAGetLastError());
-        return;
-    }
 
     const int enable = 1;
     setsockopt(sock, SOL_SOCKET, SO_REUSEADDR, (const char *)&enable, sizeof(int));
@@ -222,7 +214,7 @@ void receiveBroadcast(const int PORT_NUMBER, u_long* recieved_ip, char* received
 {
     SOCKET sock;
     // creates udp socket for broadcasting
-    sock = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+    sock = socket(AF_INET, SOCK_DGRAM, 0);
 
     // error checking socket creation
     if (sock == INVALID_SOCKET)
@@ -237,7 +229,7 @@ void receiveBroadcast(const int PORT_NUMBER, u_long* recieved_ip, char* received
     local_info.sin_port = htons(PORT_NUMBER);
 
     const int enable = 1;
-    setsockopt(sock, SOL_SOCKET, SO_REUSEADDR, (const char *)&enable, sizeof(int));
+    setsockopt(sock, SOL_SOCKET, SO_REUSEADDR, (const char *)&enable, sizeof(char));
 
     int bind_error = bind(sock, (struct sockaddr *)&local_info, sizeof(local_info));
     if (bind_error != 0)
@@ -245,7 +237,7 @@ void receiveBroadcast(const int PORT_NUMBER, u_long* recieved_ip, char* received
         printf("recieveBroadcast: could not bind socket. error no: %d\n", WSAGetLastError());
         return;
     }
-
+    printf("socket bound\n");
     struct ip_mreq mreq;
     mreq.imr_multiaddr.s_addr = inet_addr(MULTICAST_GROUP);
     mreq.imr_interface.s_addr = 0;
@@ -255,7 +247,7 @@ void receiveBroadcast(const int PORT_NUMBER, u_long* recieved_ip, char* received
     int peer_ip_len = sizeof(struct sockaddr);
     char recieved_message[12];
     int recv_error = recvfrom(sock, recieved_message, 12, 0, (struct sockaddr *)&peer_ip_address, &peer_ip_len);
-
+    printf("message received\n");
     if (recv_error == SOCKET_ERROR)
     {
         printf("recvfrom error: %d\n", WSAGetLastError());
@@ -265,7 +257,6 @@ void receiveBroadcast(const int PORT_NUMBER, u_long* recieved_ip, char* received
     *recieved_ip = peer_ip_address.sin_addr.s_addr;
     strcpy(received_username, recieved_message);
     printf("broadcast received!\n");
-    closesocket(sock);
 }
 
 int sendUserInfo(user u, SOCKET *sock)
