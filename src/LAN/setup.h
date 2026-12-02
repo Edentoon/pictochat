@@ -1,22 +1,31 @@
 #include <WinSock2.h>
-// flag that is set when notify function should cease
-static int stop_notify = 0;
+#include "..\chat\user.h"
+// simple service discovery protocol multicast addr
+#define MULTICAST_GROUP "239.255.255.250"
 
 // initiates a connection between users, provides calling user with socket and connected user info
-int setup_link_socket(const int PORT_NUMBER, struct sockaddr_in *calling_user, 
-                      struct sockaddr_in *connected_user, SOCKET *communication_socket);
+int setupLinkSocketAccept(const int PORT_NUMBER, SOCKET *communication_socket);
+int setupLinkSocketConnect(const int PORT_NUMBER, u_long ip_address, SOCKET *communication_socket);
 // broadcasts user ip address to all devices on local network
-void broadcastIP(const int PORT_NUMBER);
+void broadcastIP(const int PORT_NUMBER, char* username);
 
 // struct for passing in two parameters into thread function
 struct broadcast_param {
     int port;
     long recieved_ip;
+    int number_of_users;
+    user_self *self;
+    HANDLE *event_handle;
+    HANDLE *thread;
+
 };
-// thread function that recieves broadcast IP address and stores the value, 
-// and responds with its own ip
-void initiateNewUser(void* parameters);
+
 // helper function to listen for udp broadcast from new user
-void receiveBroadcast(const int PORT_NUMBER, u_long* recieved_ip);
-// helper function to notify specified ip address that there is a user already in the chat
-void notify_IP(long ip_address, const int PORT_NUMBER);
+void receiveBroadcast(const int PORT_NUMBER, u_long* recieved_ip, char* received_username);
+// infinitely running helper function to notify specified ip address that
+// there is a user already in the chat and sends number of users, calling thread 
+// must be manually terminated
+void notifyNewUser(void* params);
+void endNotify(void* params);
+void handleNewUser(void* parameters);
+int sendUserInfo(user u, SOCKET *sock);

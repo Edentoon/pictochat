@@ -1,4 +1,3 @@
-#include "../LAN/setup.h"
 #include <WinSock2.h>
 #define CHATROOM_1 0
 #define CHATROOM_2 1
@@ -10,14 +9,14 @@
 typedef struct {
     int user_id;
     char username[12];
-    struct sockaddr_in user_info;
-    struct list *links;
+    int is_leader;
 } user;
+
 
 // simulates links between each mesh node
 typedef struct {
     user *user_2;
-    SOCKET communication_socket;
+    SOCKET* communication_socket;
 } link;
 
 typedef struct node {
@@ -28,10 +27,19 @@ typedef struct node {
 // list of links of a given user
 typedef struct list{
     link_node *head;
+    int link_count;
 } link_list;
+
+typedef struct {
+    user self;
+    link_list user_list;
+    int next_user_id;
+} user_self;
 
 // returns initialized link list, should be called every time a list is desired
 void init_list(link_list* list);
+
+void fillUserInfo(user *u, u_long ip_address, int port);
 
 // adds user to user list
 void list_add_link(link_list *links, link *link);
@@ -46,7 +54,7 @@ void print_link(link *l);
 void print_list(link_list *list);
 
 // prints each link node from user
-void print_user_list(user* user);
+void print_user_list(user_self* user);
 
 // assigns new user an id
 void assign_user_id(int* counter, user* user);

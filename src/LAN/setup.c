@@ -1,8 +1,9 @@
 #include <WinSock2.h>
 #include <stdio.h>
 #include <ws2ipdef.h>
-#include <Ws2tcpip.h>
+#include <windows.h>
 #include "setup.h"
+#include <Ws2tcpip.h>
 
 /*
 int npcap_init()
@@ -28,8 +29,7 @@ int npcap_init()
 }
 */
 // sets up socket communication for a link
-int setup_link_socket(const int PORT_NUMBER, struct sockaddr_in *calling_user, 
-                      struct sockaddr_in *connected_user, SOCKET *communication_socket)
+int setupLinkSocketAccept(const int PORT_NUMBER, SOCKET *communication_socket)
 {
     // socket initialization
     SOCKET sock;
@@ -49,13 +49,14 @@ int setup_link_socket(const int PORT_NUMBER, struct sockaddr_in *calling_user,
     // converts port number to network byte order (big endian)
     u_short port_number = htons(PORT_NUMBER);
 
+    struct sockaddr_in calling_user;
     // fill in address info
-    calling_user->sin_family = AF_INET;
-    calling_user->sin_port = port_number;
-    calling_user->sin_addr.s_addr = ip_address;
+    calling_user.sin_family = AF_INET;
+    calling_user.sin_port = port_number;
+    calling_user.sin_addr.s_addr = ip_address;
 
     // listen for new connections
-    int bind_error = bind(sock, (const struct sockaddr*)calling_user, sizeof(*calling_user));
+    int bind_error = bind(sock, (const struct sockaddr*)&calling_user, sizeof(calling_user));
     if (bind_error != 0)
     {
         printf("could not bind socket. error no: %d\n", WSAGetLastError());
@@ -67,9 +68,9 @@ int setup_link_socket(const int PORT_NUMBER, struct sockaddr_in *calling_user,
     {
         printf("could not listen for connections. error no: %d\n", listen_error);
     }
-    
-    int user_size = (int)sizeof(*connected_user);
-    *communication_socket = accept(sock, (struct sockaddr*)connected_user, &user_size);
+    struct sockaddr_in connected_user;
+    int user_size = (int)sizeof(struct sockaddr_in);
+    *communication_socket = accept(sock, (struct sockaddr*)&connected_user, &user_size);
     if (*communication_socket == INVALID_SOCKET)
     {
         printf("communication socket could not be created. error no: %d\n", WSAGetLastError());
@@ -80,7 +81,43 @@ int setup_link_socket(const int PORT_NUMBER, struct sockaddr_in *calling_user,
 
 }
 
-void broadcastIP(const int PORT_NUMBER)
+int setupLinkSocketConnect(const int PORT_NUMBER, u_long ip_address, SOCKET *communication_socket)
+{
+    // creates socket, specifying IPV4 address family, TCP
+    *communication_socket = socket(AF_INET, SOCK_STREAM, 0);
+
+    // error checking socket creation
+    if (*communication_socket == INVALID_SOCKET)
+    {
+        printf("could not create socket.\n");
+        return 1;
+    }
+
+    // holds server's address + port number (specific to ipv4)
+    struct sockaddr_in server;
+    // filling in the server info
+    server.sin_family = AF_INET;
+    server.sin_port = htons(PORT_NUMBER);
+    server.sin_addr.s_addr = ip_address;
+
+    int connect_error = 0;
+    do 
+    {
+        connect_error = connect(*communication_socket, (const struct sockaddr*)&server, sizeof(server));
+        if (connect_error != 0)
+        {
+            connect_error = WSAGetLastError();
+            if (connect_error != WSAECONNREFUSED)
+            {
+                printf("could not connect, error no: %d\n", connect_error);
+                return 1;
+            }
+        }
+    } while (connect_error == WSAECONNREFUSED);
+    return 0;
+}
+
+void broadcastIP(const int PORT_NUMBER, char* username)
 {
     SOCKET sock;
     // creates udp socket for broadcasting
@@ -105,13 +142,12 @@ void broadcastIP(const int PORT_NUMBER)
     // broadcast addr struct setup
     struct sockaddr_in broadcast_info;
     broadcast_info.sin_family = AF_INET;
-    broadcast_info.sin_addr.s_addr = inet_addr("239.255.255.250");
+    broadcast_info.sin_addr.s_addr = inet_addr(MULTICAST_GROUP);
     broadcast_info.sin_port = htons(PORT_NUMBER);
 
-    const char* message = "IP ADDRESS BROADCAST";
-    int message_len = strlen(message);
+    int message_len = strlen(username);
 
-    int sent_bytes = sendto(sock, message, message_len, 0, (struct sockaddr *)&broadcast_info, sizeof(broadcast_info));
+    int sent_bytes = sendto(sock, username, message_len, 0, (struct sockaddr *)&broadcast_info, sizeof(broadcast_info));
     if (sent_bytes != message_len)
     {
         printf("sendto error\n");
@@ -120,7 +156,7 @@ void broadcastIP(const int PORT_NUMBER)
     closesocket(sock);
 }
 
-void notify_IP(long ip_address, const int PORT_NUMBER)
+void notifyNewUser(void* params)
 {
     SOCKET sock;
     // creates udp socket
@@ -132,23 +168,47 @@ void notify_IP(long ip_address, const int PORT_NUMBER)
         printf("could not create socket.\n");
         return;
     }
+    
 
+    struct broadcast_param *b = (struct broadcast_param *)params;
+    HANDLE *notify_event = b->event_handle;
+
+    WaitForSingleObject(*notify_event, INFINITE);
+
+    long ip_address = b->recieved_ip;
+    const int PORT_NUMBER = b->port;
+    int number_of_users = b->self->user_list.link_count+1;
+    int next_user_id = b->self->next_user_id;
+    
     struct sockaddr_in notify_info;
     notify_info.sin_family = AF_INET;
     notify_info.sin_addr.s_addr = ip_address;
     notify_info.sin_port = htons(PORT_NUMBER);
     
-    const char* message = "IP ADDRESS NOTIFICATION";
-    int message_len = strlen(message);
+    char message[2];
+    char num_users = number_of_users;
+    char next_id = next_user_id;
+    message[0] = num_users;
+    message[1] = next_id;
+    int message_len = 2;
 
-    while (!stop_notify)
+    while (1)
     {
         sendto(sock, message, message_len, 0, (struct sockaddr *)&notify_info, sizeof(notify_info));
     }
-    closesocket(sock);
 }
 
-void receiveBroadcast(const int PORT_NUMBER, u_long* recieved_ip)
+void endNotify(void* params)
+{
+    struct broadcast_param *b = (struct broadcast_param *)params;
+    HANDLE *end_notify_event = b->event_handle;
+    HANDLE *notify_thread = b->thread;
+
+    WaitForSingleObject(*end_notify_event, INFINITE);
+    TerminateThread(*notify_thread, 0);
+}
+
+void receiveBroadcast(const int PORT_NUMBER, u_long* recieved_ip, char* received_username)
 {
     SOCKET sock;
     // creates udp socket for broadcasting
@@ -175,14 +235,14 @@ void receiveBroadcast(const int PORT_NUMBER, u_long* recieved_ip)
     }
 
     struct ip_mreq mreq;
-    mreq.imr_multiaddr.s_addr = inet_addr("239.255.255.250");
+    mreq.imr_multiaddr.s_addr = inet_addr(MULTICAST_GROUP);
     mreq.imr_interface.s_addr = 0;
     setsockopt(sock, IPPROTO_IP, IP_ADD_MEMBERSHIP, (char *)&mreq, sizeof(mreq));
 
     struct sockaddr_in peer_ip_address;
     int peer_ip_len = sizeof(struct sockaddr);
-    char recieved_message[60];
-    int recv_error = recvfrom(sock, recieved_message, 60, 0, (struct sockaddr *)&peer_ip_address, &peer_ip_len);
+    char recieved_message[12];
+    int recv_error = recvfrom(sock, recieved_message, 12, 0, (struct sockaddr *)&peer_ip_address, &peer_ip_len);
 
     if (recv_error == SOCKET_ERROR)
     {
@@ -191,15 +251,57 @@ void receiveBroadcast(const int PORT_NUMBER, u_long* recieved_ip)
     }
     
     *recieved_ip = peer_ip_address.sin_addr.s_addr;
+    strcpy(received_username, recieved_message);
     closesocket(sock);
 }
-void initiateNewUser(void* parameters)
+
+int sendUserInfo(user u, SOCKET *sock)
 {
-    // casting back to original data
+    char send_id[1];
+    // send user id first
+    send_id[0] = u.user_id;
+    send(*sock, send_id, 1, 0);
+    // send username next
+    char send_username[12];
+    sprintf(send_username, "%s", u.username);
+    send(*sock, send_username, strlen(send_username)+1, 0);
+    return 0;
+}
+
+
+void handleNewUser(void* parameters)
+{
     struct broadcast_param *b = (struct broadcast_param*)parameters;
     const int PORT_NUMBER = b->port;
     long recieved_ip = b->recieved_ip;
+    link_list *list = &(b->self->user_list);
+    user *self = &(b->self->self);
+    HANDLE *ready_for_notify_event = b->event_handle;
+    HANDLE *end_notify_event = b->thread;
+    char username[12];
 
-    receiveBroadcast(PORT_NUMBER, &recieved_ip);
-    notify_IP(recieved_ip, PORT_NUMBER);
+    receiveBroadcast(PORT_NUMBER, &recieved_ip, username);
+    
+    if (ready_for_notify_event != NULL)
+        SetEvent(*ready_for_notify_event);
+
+    user* new_user = malloc(sizeof(user));
+    new_user->is_leader = 1;
+    strcpy(new_user->username, username);
+
+    link* l = malloc(sizeof(link));
+    l->user_2 = new_user;
+    SOCKET *new_user_sock = malloc(sizeof(SOCKET));
+
+    setupLinkSocketConnect(PORT_NUMBER, recieved_ip, new_user_sock);
+    SetEvent(*end_notify_event);
+
+    l->communication_socket = new_user_sock;
+    list_add_link(list, l);
+
+    sendUserInfo(*self, new_user_sock);
+    if (self->is_leader)
+        self->is_leader = 0;
+    b->self->next_user_id++;
+    printf("%s has joined!\n", username);
 }

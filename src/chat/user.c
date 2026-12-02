@@ -8,11 +8,6 @@ void init_list(link_list* list)
     list->head = NULL;
 }
 
-void init_user(user* user)
-{
-    user->links = NULL;
-
-}
 void list_add_link(link_list *links, link *add_link)
 {
     link_node* add_node = malloc(sizeof(link_node));
@@ -35,6 +30,7 @@ void list_add_link(link_list *links, link *add_link)
         current_link->next = add_node;
         current_link->next->next = NULL;
     }
+    links->link_count++;
 }
 void list_remove_user_links(link_list *links, int remove_user_id)
 {
@@ -99,10 +95,10 @@ void print_list(link_list* links)
     }
 }
 
-void print_user_list(user* user)
+void print_user_list(user_self* user)
 {
-    printf("user %d:\n", user->user_id);
-    print_list(user->links);
+    printf("user %d:\n", user->self.user_id);
+    print_list(&(user->user_list));
 }
 
 void free_list(link_list *list)
@@ -112,14 +108,10 @@ void free_list(link_list *list)
     while (current_link != NULL)
     {
         next_link = current_link->next;
+        free(current_link->link->user_2);
+        free(current_link->link->communication_socket);
         free(current_link);
         current_link = next_link;
     }
     free(list);
-}
-
-void assign_user_id(int* counter, user* user)
-{
-    *counter++;
-    user->user_id = *counter;
 }
