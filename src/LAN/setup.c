@@ -116,6 +116,7 @@ int setupLinkSocketConnect(const int PORT_NUMBER, u_long ip_address, SOCKET *com
             }
         }
     } while (connect_error == WSAECONNREFUSED);
+    printf("connect success\n");
     return 0;
 }
 
@@ -256,6 +257,7 @@ void receiveBroadcast(const int PORT_NUMBER, u_long* recieved_ip, char* received
     
     *recieved_ip = peer_ip_address.sin_addr.s_addr;
     strcpy(received_username, recieved_message);
+    printf("broadcast received!\n");
     closesocket(sock);
 }
 
