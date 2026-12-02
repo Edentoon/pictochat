@@ -57,6 +57,9 @@ long checkIfFirstUser(user_self *self)
     u_long enable_non_blocking = 1;
     ioctlsocket(sock, FIONBIO, &enable_non_blocking);
 
+    int enable = 1;
+    setsockopt(sock, SOL_SOCKET, SO_REUSEADDR, (const char *)&enable, sizeof(int));
+
     int bind_error = bind(sock, (struct sockaddr *)&local_info, sizeof(local_info));
     if (bind_error != 0)
     {
@@ -121,8 +124,12 @@ int sendMessage(user_self *self)
     printf("%s: ", self->self.username);
     char message[256];
     scanf("%s", &message);
-    if (message[0] == 27)
+    message[strlen(message)] = '\0';
+    if (strcmp(message, "end") == 0)
+    {
+        printf("leaving chat");
         return 1;
+    }
     link_node *current_link = self->user_list.head;
     for (int i = 0; i < self->user_list.link_count; i++)
     {
@@ -135,7 +142,7 @@ int recieveMessage(link *sender)
 {
     char message[256];
     recv(*(sender->communication_socket), message, 256, 0);
-    printf("%s: %s", sender->user_2->username, message);
+    printf("%s: %s\n", sender->user_2->username, message);
 }
 
 void recieveThread(void *parameters)

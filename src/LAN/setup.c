@@ -39,7 +39,7 @@ int setupLinkSocketAccept(const int PORT_NUMBER, SOCKET *communication_socket)
     // error checking socket creation
     if (sock == INVALID_SOCKET)
     {
-        printf("could not create socket.\n");
+        printf("could not create socket. err: %d\n", WSAGetLastError());
         return 1;
     }
 
@@ -55,6 +55,8 @@ int setupLinkSocketAccept(const int PORT_NUMBER, SOCKET *communication_socket)
     calling_user.sin_port = port_number;
     calling_user.sin_addr.s_addr = ip_address;
 
+    int enable = 1;
+    setsockopt(sock, SOL_SOCKET, SO_REUSEADDR, (const char *)&enable, sizeof(int));
     // listen for new connections
     int bind_error = bind(sock, (const struct sockaddr*)&calling_user, sizeof(calling_user));
     if (bind_error != 0)
@@ -89,7 +91,7 @@ int setupLinkSocketConnect(const int PORT_NUMBER, u_long ip_address, SOCKET *com
     // error checking socket creation
     if (*communication_socket == INVALID_SOCKET)
     {
-        printf("could not create socket.\n");
+        printf("could not create socket. err no: %d\n", WSAGetLastError());
         return 1;
     }
 
@@ -226,11 +228,13 @@ void receiveBroadcast(const int PORT_NUMBER, u_long* recieved_ip, char* received
     local_info.sin_addr.s_addr = 0;
     local_info.sin_port = htons(PORT_NUMBER);
 
+    const int enable = 1;
+    setsockopt(sock, SOL_SOCKET, SO_REUSEADDR, (const char *)&enable, sizeof(int));
 
     int bind_error = bind(sock, (struct sockaddr *)&local_info, sizeof(local_info));
     if (bind_error != 0)
     {
-        printf("could not bind socket. error no: %d\n", WSAGetLastError());
+        printf("recieveBroadcast: could not bind socket. error no: %d\n", WSAGetLastError());
         return;
     }
 

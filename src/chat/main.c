@@ -1,21 +1,30 @@
 #include "chat.c"
 #include <WinSock2.h>
 
-static user_self me;
 static HANDLE wait_for_broadcast_event = NULL;
 static HANDLE new_user_join_event;
 static HANDLE notify_thread = NULL;
 
 int main(void)
 {
+    WSADATA wsadata;
+    int error = WSAStartup(MAKEWORD(2,2),&wsadata);
+    if (error)
+    {
+        printf("WSA startup failed. error no: %d\n", error);
+        return 1;
+    }
+
+    user_self me;
     new_user_join_event = CreateEvent(NULL, TRUE, FALSE, TEXT("StartCommunication"));
     init_list(&(me.user_list));
     printf("Welcome! Please enter your username (11 character limit):");
     char username[12];
     scanf("%s", username);
-    
+    strcpy(me.self.username, username);
     if (!checkIfFirstUser(&me))
     {
+        printf("there are users in this chatroom!\n");
         recieveChatroomUsers(&me);
     }
 
