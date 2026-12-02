@@ -22,12 +22,12 @@ void broadcastTest(void)
     {
         receiveBroadcast(PORT_NUMBER, &broadcast_ip, username);
         if (broadcast_ip != 0)
-            printf("received ip address: %lu\n username: %s", broadcast_ip, username);
+            printf("received ip address: %lu\n ", broadcast_ip);
     }
     else 
     {
-        printf("enter username: ");
-        scanf("%s", username);
+        //printf("enter username: ");
+        //scanf("%s", username);
         broadcastIP(PORT_NUMBER, username);
     }    
 }

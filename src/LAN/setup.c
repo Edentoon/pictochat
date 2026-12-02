@@ -143,10 +143,10 @@ void broadcastIP(const int PORT_NUMBER, char* username)
     broadcast_info.sin_family = AF_INET;
     broadcast_info.sin_addr.s_addr = inet_addr(MULTICAST_GROUP);
     broadcast_info.sin_port = htons(PORT_NUMBER);
+    const char* message = "HELLO";
+    int message_len = strlen(message);
 
-    int message_len = strlen(username);
-
-    int sent_bytes = sendto(sock, username, message_len, 0, (struct sockaddr *)&broadcast_info, sizeof(broadcast_info));
+    int sent_bytes = sendto(sock, message, message_len, 0, (struct sockaddr *)&broadcast_info, sizeof(broadcast_info));
     if (sent_bytes != message_len)
     {
         printf("sendto error\n");
@@ -239,7 +239,7 @@ void receiveBroadcast(const int PORT_NUMBER, u_long* recieved_ip, char* received
     }
     printf("socket bound\n");
     struct ip_mreq mreq;
-    mreq.imr_multiaddr.s_addr = inet_addr(MULTICAST_GROUP);
+    mreq.imr_multiaddr.s_addr = inet_addr("239.255.255.250");
     mreq.imr_interface.s_addr = 0;
     setsockopt(sock, IPPROTO_IP, IP_ADD_MEMBERSHIP, (char *)&mreq, sizeof(mreq));
 
@@ -255,7 +255,7 @@ void receiveBroadcast(const int PORT_NUMBER, u_long* recieved_ip, char* received
     }
     
     *recieved_ip = peer_ip_address.sin_addr.s_addr;
-    strcpy(received_username, recieved_message);
+    //strcpy(received_username, recieved_message);
     printf("broadcast received!\n");
 }
 
