@@ -142,6 +142,10 @@ void broadcastIP(const int PORT_NUMBER, char* username)
         return;
     }
 
+    const int enable = 1;
+    setsockopt(sock, SOL_SOCKET, SO_REUSEADDR, (const char *)&enable, sizeof(int));
+
+
     // broadcast addr struct setup
     struct sockaddr_in broadcast_info;
     broadcast_info.sin_family = AF_INET;
@@ -157,6 +161,7 @@ void broadcastIP(const int PORT_NUMBER, char* username)
         return;
     }
     closesocket(sock);
+    printf("finished broadcast\n");
 }
 
 void notifyNewUser(void* params)
