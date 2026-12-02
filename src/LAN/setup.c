@@ -161,6 +161,7 @@ void broadcastIP(const int PORT_NUMBER, char* username)
 
 void notifyNewUser(void* params)
 {
+    printf("notify thread begin\n");
     SOCKET sock;
     // creates udp socket
     sock = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
@@ -178,6 +179,7 @@ void notifyNewUser(void* params)
 
     WaitForSingleObject(*notify_event, INFINITE);
 
+    printf("ready to notify\n");
     long ip_address = b->recieved_ip;
     const int PORT_NUMBER = b->port;
     int number_of_users = b->self->user_list.link_count+1;
@@ -277,6 +279,7 @@ int sendUserInfo(user u, SOCKET *sock)
 
 void handleNewUser(void* parameters)
 {
+    printf("handle new user thread started");
     struct broadcast_param *b = (struct broadcast_param*)parameters;
     const int PORT_NUMBER = b->port;
     long recieved_ip = b->recieved_ip;
@@ -287,7 +290,8 @@ void handleNewUser(void* parameters)
     char username[12];
 
     receiveBroadcast(PORT_NUMBER, &recieved_ip, username);
-    
+    printf("broadcast received");
+    printf("ip received: %lu\n");
     if (ready_for_notify_event != NULL)
         SetEvent(*ready_for_notify_event);
 
