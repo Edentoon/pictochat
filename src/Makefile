@@ -7,7 +7,7 @@ TESTDIR := tests
 USER_TEST_SRC := $(TESTDIR)\userTest.c chat\user.c
 userTests := $(BUILDDIR)\userTests
 
-SETUP_TEST_SRC := $(TESTDIR)\setupTest.c LAN\setup.c
+SETUP_TEST_SRC := $(TESTDIR)\setupTest.c LAN\setup.c $(CHATDIR)\user.c
 setupTests := $(BUILDDIR)\setupTests
 
 MAIN_SRC := $(CHATDIR)\main.c LAN\setup.c $(CHATDIR)\user.c
