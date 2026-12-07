@@ -27,7 +27,9 @@ void receiveBroadcast(const int PORT_NUMBER, u_long* recieved_ip, char* received
 // infinitely running helper function to notify specified ip address that
 // there is a user already in the chat and sends number of users, calling thread 
 // must be manually terminated
-void notifyNewUser(void* params);
+void notifyNewUserThreadWait(void* params);
+void notifyNewUserThread(void* params);
+void notifyNewUser(u_long ip_address, const int PORT_NUMBER, int number_of_users, int next_user_id);
 void endNotify(void* params);
 void handleNewUser(void* parameters);
 int sendUserInfo(user u, SOCKET *sock);

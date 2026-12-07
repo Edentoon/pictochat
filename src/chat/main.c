@@ -43,7 +43,7 @@ int main(void)
 
     if (me->self.is_leader)
     {
-        startNotifyThread(me->user_list.link_count+1, me->next_user_id, new_user_ip, &notify_thread, &wait_for_broadcast_event);
+        startNotifyThreadWait(me->user_list.link_count+1, me->next_user_id, new_user_ip, &notify_thread, &wait_for_broadcast_event);
         endNotifyThread(&end_notify_event, &notify_thread);
     }
 

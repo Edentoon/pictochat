@@ -7,6 +7,7 @@
 #define PORT_NUMBER 14000
 
 u_long ip_address;
+
 void socketSetupTest(void)
 {
     SOCKET comm_sock;
@@ -54,13 +55,8 @@ void notifyThreadFirstUserTest(void)
     }
     else 
     {
-        HANDLE notify_thread;
-        HANDLE notify_event = CreateEvent(NULL, TRUE, FALSE, TEXT("notify"));
         receiveBroadcast(MULTICAST_PORT, &ip_address, username);
-        SetEvent(notify_event);
-        startNotifyThread(3, 3, ip_address, &notify_thread, &notify_event);
-        Sleep(8000);
-        TerminateThread(notify_thread, 0);
+        startNotifyThreadTimed(3, 3, ip_address, 8000);
     }
     free(me);
 }
@@ -97,6 +93,40 @@ void sendReceiveChatUsersTest(void)
     free(me);
 }
 
+void mainLoopWithOneUserTest(void)
+{
+    user_self* me = malloc(sizeof(user_self));
+    init_list(&(me->user_list));
+    printf("Welcome! Please enter your username (11 character limit):");
+    char username[12];
+    scanf("%s", username);
+    strcpy(me->self.username, username);
+    int num_users;
+    printf("checking for users...\n");
+    if (!checkIfFirstUser(me, &num_users))
+    {
+        printf("there are users in this chatroom!\n");
+        recieveChatroomUsers(me, num_users);
+    }
+    else 
+    {
+        char new_user_username[12];
+        receiveBroadcast(MULTICAST_PORT, &ip_address, new_user_username);
+        startNotifyThreadTimed(me->user_list.link_count+1, me->next_user_id, ip_address, 10000);
+        addNewUser(me, new_user_username, PORT_NUMBER, ip_address);
+    }
+
+    while (1)
+    {
+        if (sendMessage(me))
+            break;
+        recieveMessage(me->user_list.head->link);
+    }
+    free_list(&(me->user_list));
+    free(me);
+
+}
+
 int main(void)
 {
     //ip_address = inet_addr("192.168.56.1");
@@ -110,7 +140,8 @@ int main(void)
     printf("choose which test to do:\n");
     printf("1. broadcast test\n"
            "2. notify & check first user test\n"
-           "3. send & receive chatroom users test\n");
+           "3. send & receive chatroom users test\n"
+           "4. pictochat with one user test\n");
     int choice;
     scanf("%d", &choice);
     switch(choice)
@@ -123,6 +154,9 @@ int main(void)
             break;
         case 3:
             sendReceiveChatUsersTest();
+            break;
+        case 4:
+            mainLoopWithOneUserTest();
             break;
         default:
             printf("invalid option.\n");

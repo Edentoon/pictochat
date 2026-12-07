@@ -6,6 +6,7 @@ int link_contains_user(link_node* link, int target_user_id);
 void init_list(link_list* list)
 {
     list->head = NULL;
+    list->link_count = 0;
 }
 
 void list_add_link(link_list *links, link *add_link)

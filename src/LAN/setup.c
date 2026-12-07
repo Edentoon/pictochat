@@ -208,9 +208,8 @@ void receiveBroadcast(const int PORT_NUMBER, u_long* recieved_ip, char* received
     printf("ip received: %s\n", ip_string);
 }
 
-void notifyNewUser(void* params)
+void notifyNewUser(u_long ip_address, const int PORT_NUMBER, int number_of_users, int next_user_id)
 {
-    printf("ready to notify\n");
     SOCKET sock;
     // creates udp socket
     sock = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
@@ -225,18 +224,6 @@ void notifyNewUser(void* params)
     int enable = 1;
     setsockopt(sock, SOL_SOCKET, SO_REUSEADDR, (const char *)&enable, sizeof(int));
 
-    struct broadcast_param *b = (struct broadcast_param *)params;
-    HANDLE *notify_event = b->event_handle;
-
-    WaitForSingleObject(*notify_event, INFINITE);
-    
-    long ip_address = b->recieved_ip;
-    const int PORT_NUMBER = b->port;
-    int number_of_users = b->number_of_users;
-    
-    int next_user_id = b->next_id;
-    //printf("struct deconstructed\n");
-   
     struct sockaddr_in notify_info;
     notify_info.sin_family = AF_INET;
     notify_info.sin_addr.s_addr = ip_address;
@@ -248,12 +235,32 @@ void notifyNewUser(void* params)
     message[0] = num_users;
     message[1] = next_id;
     int message_len = 2;
-    free(b);
-    printf("notifying\n");
+    
     while (1)
     {
         sendto(sock, message, message_len, 0, (struct sockaddr *)&notify_info, sizeof(notify_info));
     }
+}
+
+void notifyNewUserThread(void* params)
+{
+    struct broadcast_param *b = (struct broadcast_param *)params;
+    long ip_address = b->recieved_ip;
+    const int PORT_NUMBER = b->port;
+    int number_of_users = b->number_of_users;
+    int next_user_id = b->next_id;
+
+    notifyNewUser(ip_address, PORT_NUMBER, number_of_users, next_user_id);
+}
+
+void notifyNewUserThreadWait(void* params)
+{
+    struct broadcast_param *b = (struct broadcast_param *)params;
+    HANDLE *notify_event = b->event_handle;
+
+    WaitForSingleObject(*notify_event, INFINITE);
+    
+    notifyNewUserThread(params);
 }
 
 void endNotify(void* params)
@@ -296,8 +303,6 @@ void handleNewUser(void* parameters)
 
     receiveBroadcast(PORT_NUMBER, &recieved_ip, username);
     //printf("broadcast received");
-    char ip_string[17];
-    printf("ip received: %lu\n", recieved_ip);
     if (ready_for_notify_event != NULL)
         SetEvent(*ready_for_notify_event);
 

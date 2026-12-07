@@ -18,16 +18,36 @@ void startHandleNewUserThread(long *ip_address, HANDLE *created_thread, HANDLE *
     *created_thread = (HANDLE)_beginthread(handleNewUser, 0, (void *)b);
 }
 
-void startNotifyThread(int num_users, int next_user_id, long ip_address, HANDLE *created_thread, HANDLE *notify_event)
+void startNotifyThread(int num_users, int next_user_id, long ip_address, HANDLE *created_thread)
 {
     struct broadcast_param *b = malloc(sizeof(struct broadcast_param));
     b->port = PORT_NUMBER;
     b->recieved_ip = ip_address;
     b->number_of_users = num_users;
-    b->event_handle = notify_event;
     b->next_id = next_user_id;
-    *created_thread = (HANDLE)_beginthread(notifyNewUser, 0, (void *)b);
+    *created_thread = (HANDLE)_beginthread(notifyNewUserThread, 0, (void *)b);
 }
+
+void startNotifyThreadTimed(int num_users, int next_user_id, long ip_address, int time_millisec)
+{
+    HANDLE notify_thread;
+    startNotifyThread(num_users, next_user_id, ip_address, &notify_thread);
+    Sleep(time_millisec);
+    TerminateThread(notify_thread, 0);
+    printf("stopped notifying\n");
+}
+
+void startNotifyThreadWait(int num_users, int next_user_id, long ip_address, HANDLE *created_thread, HANDLE *notify_event)
+{
+    struct broadcast_param *b = malloc(sizeof(struct broadcast_param));
+    b->event_handle = notify_event;
+    b->port = PORT_NUMBER;
+    b->recieved_ip = ip_address;
+    b->number_of_users = num_users;
+    b->next_id = next_user_id;
+    *created_thread = (HANDLE)_beginthread(notifyNewUserThreadWait, 0, (void *)b);
+}
+
 
 void endNotifyThread(HANDLE *end_notify_event, HANDLE *notify_thread)
 {
@@ -79,6 +99,7 @@ long checkIfFirstUser(user_self *self, int *num_users)
         recv_error = WSAGetLastError();
         if (recv_error == WSAETIMEDOUT)
         {
+            closesocket(sock);
             printf("no one's here!\n");
             *num_users = 0;
             self->self.user_id = 1;
@@ -113,12 +134,12 @@ int recieveChatroomUsers(user_self *self, int users_to_add)
         current_user->is_leader = 0;
         current_user->user_id = user_id[0];
         strcpy(current_user->username, username);
-        printf("received user %d, named %s\n", current_user->user_id, current_user->username);
 
         link* l = malloc(sizeof(link));
         l->user_2 = current_user;
         l->communication_socket = current_sock;
         list_add_link(&(self->user_list), l);
+        printf("received user %d, named %s\n", current_user->user_id, current_user->username);
     }
     self->self.is_leader = 1;
     return 0;
@@ -137,17 +158,33 @@ int sendMessage(user_self *self)
         return 1;
     }
     link_node *current_link = self->user_list.head;
+    if (current_link == NULL)
+        printf("head is null\n");
+    printf("link count: %d\n", self->user_list.link_count);
     for (int i = 0; i < self->user_list.link_count; i++)
     {
-        send(*(current_link->link->communication_socket), message, strlen(message)+1, 0);
+        printf("i = %d\n", i);
+        int error = send(*(current_link->link->communication_socket), message, strlen(message)+1, 0);
+        if (error == SOCKET_ERROR)
+        {
+            printf("sendMessage: send error no %d\n", WSAGetLastError());
+            return 1;
+        }
         current_link = current_link->next;
     }
+    printf("made it to end of send func\n");
 }
 
 int recieveMessage(link *sender)
 {
     char message[256];
-    recv(*(sender->communication_socket), message, 256, 0);
+    printf("listening for message\n");
+    int error = recv(*(sender->communication_socket), message, 256, 0);
+    if (error == SOCKET_ERROR)
+    {
+        printf("receiveMessage: recv error no %d\n", WSAGetLastError());
+        return 1;
+    }
     printf("%s: %s\n", sender->user_2->username, message);
 }
 
