@@ -93,7 +93,6 @@ long checkIfFirstUser(user_self *self, int *num_users)
     }
     *num_users = recieved_message[0];
     self->next_user_id = recieved_message[1];
-    printf("it worked\n");
     return 0;
 }
 

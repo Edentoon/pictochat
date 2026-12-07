@@ -140,7 +140,7 @@ void broadcastIP(const int PORT_NUMBER, char* username)
     // broadcast addr struct setup
     struct sockaddr_in broadcast_info;
     broadcast_info.sin_family = AF_INET;
-    broadcast_info.sin_addr.s_addr = inet_addr("239.255.255.250");
+    broadcast_info.sin_addr.s_addr = inet_addr(MULTICAST_GROUP);
     broadcast_info.sin_port = htons(PORT_NUMBER);
 
     char message[12];
@@ -186,7 +186,7 @@ void receiveBroadcast(const int PORT_NUMBER, u_long* recieved_ip, char* received
     }
     //printf("socket bound\n");
     struct ip_mreq mreq;
-    mreq.imr_multiaddr.s_addr = inet_addr("239.255.255.250");
+    mreq.imr_multiaddr.s_addr = inet_addr(MULTICAST_GROUP);
     mreq.imr_interface.s_addr = 0;
     setsockopt(sock, IPPROTO_IP, IP_ADD_MEMBERSHIP, (char *)&mreq, sizeof(mreq));
 

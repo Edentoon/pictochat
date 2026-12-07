@@ -24,7 +24,7 @@ void broadcastTest(void)
     {
         receiveBroadcast(MULTICAST_PORT, &broadcast_ip, username);
         if (broadcast_ip != 0)
-            printf("received ip address: %lu received username: %s\n ", broadcast_ip, username);
+            printf("received username: %s\n ", username);
     }
     else 
     {
@@ -38,14 +38,19 @@ void broadcastTest(void)
 void notifyThreadFirstUserTest(void)
 {
     char username[12];
-    printf("notify (0) or recieve notification (1) ?\n");
+    printf("listen for new user (0) or check if first user (1) ?\n");
     int choice;
     user_self *me = malloc(sizeof(user_self));
     int num_users;
     scanf("%d", &choice);
     if (choice)
     {
-        checkIfFirstUser(me, &num_users);
+        int result = checkIfFirstUser(me, &num_users);
+        if (!result)
+        {
+            printf("received number of users is %d, next user id is %d\n",
+                    num_users, me->next_user_id);
+        }
     }
     else 
     {
@@ -62,6 +67,7 @@ void notifyThreadFirstUserTest(void)
 
 void sendReceiveChatUsersTest(void)
 {
+    ip_address = inet_addr("10.0.0.219");
     user_self *me = malloc(sizeof(user_self));
     init_list(&(me->user_list));
     printf("receive users (0) be user 1 (1) or be user 2 (2)? ");

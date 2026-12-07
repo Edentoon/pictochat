@@ -2,7 +2,7 @@
 #include "..\chat\user.h"
 
 // simple service discovery protocol multicast addr
-#define MULTICAST_GROUP "239.255.255.250"
+#define MULTICAST_GROUP "224.0.0.1"
 #define MULTICAST_PORT 14001
 // initiates a connection between users, provides calling user with socket and connected user info
 int setupLinkSocketAccept(const int PORT_NUMBER, SOCKET *communication_socket);
