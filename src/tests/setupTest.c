@@ -101,5 +101,24 @@ int main(void)
         printf("WSA startup failed. error no: %d\n", error);
         return 1;
     }
-    notifyThreadFirstUserTest();
+    printf("choose which test to do:\n");
+    printf("1. broadcast test\n"
+           "2. notify & check first user test\n"
+           "3. send & receive chatroom users test\n");
+    int choice;
+    scanf("%d", &choice);
+    switch(choice)
+    {
+        case 1:
+            broadcastTest();
+            break;
+        case 2:
+            notifyThreadFirstUserTest();
+            break;
+        case 3:
+            sendReceiveChatUsersTest();
+            break;
+        default:
+            printf("invalid option.\n");
+    }
 }
