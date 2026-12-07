@@ -1,8 +1,9 @@
 #include <WinSock2.h>
 #include "..\chat\user.h"
+
 // simple service discovery protocol multicast addr
 #define MULTICAST_GROUP "239.255.255.250"
-
+#define MULTICAST_PORT 14001
 // initiates a connection between users, provides calling user with socket and connected user info
 int setupLinkSocketAccept(const int PORT_NUMBER, SOCKET *communication_socket);
 int setupLinkSocketConnect(const int PORT_NUMBER, u_long ip_address, SOCKET *communication_socket);
@@ -14,6 +15,7 @@ struct broadcast_param {
     int port;
     long recieved_ip;
     int number_of_users;
+    int next_id;
     user_self *self;
     HANDLE *event_handle;
     HANDLE *thread;
@@ -29,3 +31,4 @@ void notifyNewUser(void* params);
 void endNotify(void* params);
 void handleNewUser(void* parameters);
 int sendUserInfo(user u, SOCKET *sock);
+void addNewUser(user_self *self, char* username, int PORT_NUMBER, u_long ip_address);

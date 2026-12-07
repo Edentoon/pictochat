@@ -3,41 +3,43 @@
 #include <process.h>
 #include <windows.h>
 #include <stdio.h>
+#include <Ws2tcpip.h>
 #define PORT_NUMBER 14000
 #define MAX_IP_LEN 20
 
 
 void startHandleNewUserThread(long *ip_address, HANDLE *created_thread, HANDLE *notify_event, HANDLE *end_notify_event)
 {
-    struct broadcast_param b;
-    b.port = PORT_NUMBER;
-    b.recieved_ip = *ip_address;
-    b.event_handle = notify_event;
-    b.thread = end_notify_event;
-    *created_thread = (HANDLE)_beginthread(handleNewUser, 0, (void *)&b);
+    struct broadcast_param *b = malloc(sizeof(struct broadcast_param));
+    b->port = PORT_NUMBER;
+    b->recieved_ip = *ip_address;
+    b->event_handle = notify_event;
+    b->thread = end_notify_event;
+    *created_thread = (HANDLE)_beginthread(handleNewUser, 0, (void *)b);
 }
 
-void startNotifyThread(int num_users, long ip_address, HANDLE *created_thread, HANDLE *notify_event)
+void startNotifyThread(int num_users, int next_user_id, long ip_address, HANDLE *created_thread, HANDLE *notify_event)
 {
-    struct broadcast_param b;
-    b.port = PORT_NUMBER;
-    b.recieved_ip = ip_address;
-    b.number_of_users = num_users;
-    b.event_handle = notify_event;
-    *created_thread = (HANDLE)_beginthread(notifyNewUser, 0, (void *)&b);
+    struct broadcast_param *b = malloc(sizeof(struct broadcast_param));
+    b->port = PORT_NUMBER;
+    b->recieved_ip = ip_address;
+    b->number_of_users = num_users;
+    b->event_handle = notify_event;
+    b->next_id = next_user_id;
+    *created_thread = (HANDLE)_beginthread(notifyNewUser, 0, (void *)b);
 }
 
 void endNotifyThread(HANDLE *end_notify_event, HANDLE *notify_thread)
 {
-    struct broadcast_param b;
-    b.thread = notify_thread;
-    b.event_handle = end_notify_event;
-    _beginthread(endNotify, 0, (void *)&b);
+    struct broadcast_param *b = malloc(sizeof(struct broadcast_param));
+    b->thread = notify_thread;
+    b->event_handle = end_notify_event;
+    _beginthread(endNotify, 0, (void *)b);
 }
 
-long checkIfFirstUser(user_self *self)
+long checkIfFirstUser(user_self *self, int *num_users)
 {
-    broadcastIP(PORT_NUMBER, self->self.username);
+    broadcastIP(MULTICAST_PORT, self->self.username);
     SOCKET sock;
     // creates udp socket for recieving response
     sock = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
@@ -54,8 +56,8 @@ long checkIfFirstUser(user_self *self)
     local_info.sin_addr.s_addr = 0;
     local_info.sin_port = htons(PORT_NUMBER);
 
-    u_long enable_non_blocking = 1;
-    ioctlsocket(sock, FIONBIO, &enable_non_blocking);
+    int timeout = 3000;
+    setsockopt(sock, SOL_SOCKET, SO_RCVTIMEO, (const char *)&timeout, sizeof(timeout));
 
     int enable = 1;
     setsockopt(sock, SOL_SOCKET, SO_REUSEADDR, (const char *)&enable, sizeof(int));
@@ -66,6 +68,7 @@ long checkIfFirstUser(user_self *self)
         printf("could not bind socket. error no: %d\n", WSAGetLastError());
         return -1;
     }
+    //printf("socket bound\n");
 
     struct sockaddr_in peer_ip_address;
     int peer_ip_len = sizeof(struct sockaddr);
@@ -74,9 +77,10 @@ long checkIfFirstUser(user_self *self)
     if (recv_error == SOCKET_ERROR)
     {
         recv_error = WSAGetLastError();
-        if (recv_error == WSAEWOULDBLOCK)
+        if (recv_error == WSAETIMEDOUT)
         {
-            self->user_list.link_count = 0;
+            printf("no one's here!\n");
+            *num_users = 0;
             self->self.user_id = 1;
             self->next_user_id = 2;
             return 1;
@@ -87,15 +91,15 @@ long checkIfFirstUser(user_self *self)
             return -1;
         }
     }
-    self->user_list.link_count = recieved_message[0];
+    *num_users = recieved_message[0];
     self->next_user_id = recieved_message[1];
     return 0;
 }
 
 
-int recieveChatroomUsers(user_self *self)
+int recieveChatroomUsers(user_self *self, int users_to_add)
 {
-    for (int i = 0; i < self->user_list.link_count; i++)
+    for (int i = 0; i < users_to_add; i++)
     {
         user *current_user = malloc(sizeof(user));
         char user_id[1];
@@ -109,6 +113,7 @@ int recieveChatroomUsers(user_self *self)
         current_user->is_leader = 0;
         current_user->user_id = user_id[0];
         strcpy(current_user->username, username);
+        printf("received user %d, named %s\n", current_user->user_id, current_user->username);
 
         link* l = malloc(sizeof(link));
         l->user_2 = current_user;
@@ -118,6 +123,7 @@ int recieveChatroomUsers(user_self *self)
     self->self.is_leader = 1;
     return 0;
 }
+
 
 int sendMessage(user_self *self)
 {
@@ -156,7 +162,8 @@ void recieveThread(void *parameters)
 
 int startRecieveThreads(user_self *self, HANDLE *thread_array[16])
 {
-    link_node *current_link = self->user_list.head;
+    link_node *current_link = malloc(sizeof(link_node));
+    current_link = self->user_list.head;
     for (int i = 0; i < self->user_list.link_count; i++)
     {
         HANDLE current_thread = (HANDLE)_beginthread(recieveThread, 0, (void *)current_link);

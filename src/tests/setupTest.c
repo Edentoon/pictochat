@@ -1,10 +1,12 @@
-#include "..\LAN\setup.h"
+#include "..\chat\chat.c"
 #include <WinSock2.h>
 #include <stdio.h>
 #include <synchapi.h>
 #include <process.h>
+
 #define PORT_NUMBER 14000
 
+u_long ip_address;
 void socketSetupTest(void)
 {
     SOCKET comm_sock;
@@ -20,30 +22,78 @@ void broadcastTest(void)
     char username[12];
     if (choice)
     {
-        receiveBroadcast(PORT_NUMBER, &broadcast_ip, username);
+        receiveBroadcast(MULTICAST_PORT, &broadcast_ip, username);
         if (broadcast_ip != 0)
-            printf("received ip address: %lu\n ", broadcast_ip);
+            printf("received ip address: %lu received username: %s\n ", broadcast_ip, username);
     }
     else 
     {
-        //printf("enter username: ");
-        //scanf("%s", username);
-        broadcastIP(PORT_NUMBER, username);
+        printf("enter username: ");
+        scanf("%s", username);
+        broadcastIP(MULTICAST_PORT, username);
     }    
 }
 
 
-void notifyThreadTest(void)
+void notifyThreadFirstUserTest(void)
 {
-    u_long ip_address = inet_addr("192.168.56.1");
-    
-    Sleep(2000);
-    
-    printf("thread terminated");
+    char username[12];
+    printf("notify (0) or recieve notification (1) ?\n");
+    int choice;
+    user_self *me = malloc(sizeof(user_self));
+    int num_users;
+    scanf("%d", &choice);
+    if (choice)
+    {
+        checkIfFirstUser(me, &num_users);
+    }
+    else 
+    {
+        HANDLE notify_thread;
+        HANDLE notify_event = CreateEvent(NULL, TRUE, FALSE, TEXT("notify"));
+        receiveBroadcast(MULTICAST_PORT, &ip_address, username);
+        SetEvent(notify_event);
+        startNotifyThread(3, 3, ip_address, &notify_thread, &notify_event);
+        Sleep(8000);
+        TerminateThread(notify_thread, 0);
+    }
+    free(me);
+}
+
+void sendReceiveChatUsersTest(void)
+{
+    user_self *me = malloc(sizeof(user_self));
+    init_list(&(me->user_list));
+    printf("receive users (0) be user 1 (1) or be user 2 (2)? ");
+    int choice;
+    scanf("%d", &choice);
+    switch(choice)
+    {
+        case 0:
+            me->user_list.link_count = 0;
+            recieveChatroomUsers(me, 2);
+            printf("finished receiving users\n");
+            print_list(&(me->user_list));
+            recieveMessage(me->user_list.head->next->link);
+            break;
+        case 1:
+            me->self.user_id = 1;
+            strcpy(me->self.username, "user1");
+            addNewUser(me, "eden", PORT_NUMBER, ip_address);
+            break;
+        case 2:
+            me->self.user_id = 2;
+            strcpy(me->self.username, "user2");
+            addNewUser(me, "eden", PORT_NUMBER, ip_address);
+            sendMessage(me);
+    }
+    free_list(&(me->user_list));
+    free(me);
 }
 
 int main(void)
 {
+    //ip_address = inet_addr("192.168.56.1");
     WSADATA wsadata;
     int error = WSAStartup(MAKEWORD(2,2),&wsadata);
     if (error)
@@ -51,5 +101,5 @@ int main(void)
         printf("WSA startup failed. error no: %d\n", error);
         return 1;
     }
-    broadcastTest();
+    notifyThreadFirstUserTest();
 }

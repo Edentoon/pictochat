@@ -7,7 +7,7 @@ long checkIfFirstUser(user_self *self);
 // retrieve their ip address, storing this in the argument
 void startHandleNewUserThread(long *ip_address, HANDLE *created_thread, HANDLE *notify_event, HANDLE *end_notify_event);
 void endNotifyThread(HANDLE *end_notify_event, HANDLE *notify_thread);
-void startNotifyThread(int num_users, long ip_address, HANDLE *created_thread, HANDLE *notify_event);
+void startNotifyThread(user_self *self, long ip_address, HANDLE *created_thread, HANDLE *notify_event);
 int recieveChatroomUsers(user_self *self);
 int sendMessage(user_self *self);
 int recieveMessage(link *sender);

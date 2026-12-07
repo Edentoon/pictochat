@@ -13,7 +13,7 @@ setupTests := $(BUILDDIR)\setupTests
 MAIN_SRC := $(CHATDIR)\main.c LAN\setup.c $(CHATDIR)\user.c
 main := $(BUILDDIR)\pictochat
 
-all: $(chatTests) $(setupTests)
+all: $(chatTests) $(setupTests) $(main)
 
 setuptest: $(setupTests)
 
