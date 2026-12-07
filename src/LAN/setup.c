@@ -5,6 +5,7 @@
 #include "setup.h"
 #include <Ws2tcpip.h>
 
+
 /*
 int npcap_init()
 {
@@ -203,7 +204,7 @@ void receiveBroadcast(const int PORT_NUMBER, u_long* recieved_ip, char* received
     strcpy(received_username, recieved_message);
     printf("broadcast received!\n");
     char ip_string[17];
-    RtlIpv4AddressToStringA(&peer_ip_address.sin_addr, ip_string);
+    inet_ntop(AF_INET, &peer_ip_address.sin_addr, ip_string, 17);
     printf("ip received: %s\n", ip_string);
 }
 
@@ -295,6 +296,7 @@ void handleNewUser(void* parameters)
 
     receiveBroadcast(PORT_NUMBER, &recieved_ip, username);
     //printf("broadcast received");
+    char ip_string[17];
     printf("ip received: %lu\n", recieved_ip);
     if (ready_for_notify_event != NULL)
         SetEvent(*ready_for_notify_event);
