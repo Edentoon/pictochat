@@ -10,7 +10,7 @@ void endNotifyThread(HANDLE *end_notify_event, HANDLE *notify_thread);
 void startNotifyThreadWait(int num_users, int next_user_id, long ip_address, HANDLE *created_thread, HANDLE *notify_event);
 int recieveChatroomUsers(user_self *self, int users_to_add);
 int sendMessage(user_self *self);
-int recieveMessage(link *sender);
+int recieveMessage(SOCKET communication_socket, char* username);
 void recieveThread(void *parameters);
 int startRecieveThreads(user_self *self, HANDLE **thread_array);
 void terminateThreads(HANDLE **thread_array, int array_size);

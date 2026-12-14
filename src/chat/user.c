@@ -12,10 +12,9 @@ void init_list(link_list* list)
 void list_add_link(link_list *links, link *add_link)
 {
     link_node* add_node = malloc(sizeof(link_node));
-    
+    add_node->link = add_link;
     if (links->head == NULL)
     {
-        add_node->link = add_link;
         links->head = add_node;
         links->head->next = NULL;
     }
@@ -26,8 +25,6 @@ void list_add_link(link_list *links, link *add_link)
         {
             current_link = current_link->next;
         }
-        
-        add_node->link = add_link;
         current_link->next = add_node;
         current_link->next->next = NULL;
     }

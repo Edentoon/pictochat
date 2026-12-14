@@ -68,7 +68,10 @@ void sendReceiveChatUsersTest(void)
     init_list(&(me->user_list));
     printf("receive users (0) be user 1 (1) or be user 2 (2)? ");
     int choice;
-    scanf("%d", &choice);
+    char choice_c[3];
+    fgets(choice_c, 3, stdin);
+    sscanf(choice_c, "%d", &choice);
+
     switch(choice)
     {
         case 0:
@@ -76,7 +79,8 @@ void sendReceiveChatUsersTest(void)
             recieveChatroomUsers(me, 2);
             printf("finished receiving users\n");
             print_list(&(me->user_list));
-            recieveMessage(me->user_list.head->next->link);
+            link *head = me->user_list.head->link;
+            recieveMessage(*(head->communication_socket), head->user_2->username);
             break;
         case 1:
             me->self.user_id = 1;
@@ -97,10 +101,15 @@ void mainLoopWithOneUserTest(void)
 {
     user_self* me = malloc(sizeof(user_self));
     init_list(&(me->user_list));
-    printf("Welcome! Please enter your username (11 character limit):");
+
+    printf("Welcome! Please enter your username (11 character limit): ");
     char username[12];
-    scanf("%s", username);
+    fgets(username, 12, stdin);
+    int length = strlen(username);
+    if(username[length-1] == '\n')
+        username[length-1] = '\0';
     strcpy(me->self.username, username);
+
     int num_users;
     printf("checking for users...\n");
     if (!checkIfFirstUser(me, &num_users))
@@ -112,16 +121,20 @@ void mainLoopWithOneUserTest(void)
     {
         char new_user_username[12];
         receiveBroadcast(MULTICAST_PORT, &ip_address, new_user_username);
-        startNotifyThreadTimed(me->user_list.link_count+1, me->next_user_id, ip_address, 10000);
+        startNotifyThreadTimed(me->user_list.link_count+1, me->next_user_id, ip_address, 10);
         addNewUser(me, new_user_username, PORT_NUMBER, ip_address);
     }
-
+    HANDLE* thread_array[16];
+    startRecieveThreads(me, thread_array);
     while (1)
     {
-        if (sendMessage(me))
+       if (sendMessage(me))
+        {
             break;
-        recieveMessage(me->user_list.head->link);
+        }
     }
+    printf("come back soon!\n");
+    terminateThreads(thread_array, 1);
     free_list(&(me->user_list));
     free(me);
 
@@ -143,7 +156,10 @@ int main(void)
            "3. send & receive chatroom users test\n"
            "4. pictochat with one user test\n");
     int choice;
-    scanf("%d", &choice);
+    char choice_c[3];
+    fgets(choice_c, 3, stdin);
+    sscanf(choice_c, "%d", &choice);
+
     switch(choice)
     {
         case 1:

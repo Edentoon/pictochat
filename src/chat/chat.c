@@ -76,7 +76,7 @@ long checkIfFirstUser(user_self *self, int *num_users)
     local_info.sin_addr.s_addr = 0;
     local_info.sin_port = htons(PORT_NUMBER);
 
-    int timeout = 3000;
+    int timeout = 1000;
     setsockopt(sock, SOL_SOCKET, SO_RCVTIMEO, (const char *)&timeout, sizeof(timeout));
 
     int enable = 1;
@@ -150,61 +150,71 @@ int sendMessage(user_self *self)
 {
     printf("%s: ", self->self.username);
     char message[256];
-    scanf("%s", &message);
-    message[strlen(message)] = '\0';
+    fgets(message, sizeof message, stdin);
+    int length = strlen(message);
+    message[length-1] = '\0';
     if (strcmp(message, "end") == 0)
     {
-        printf("leaving chat");
+        printf("ending chat\n");
         return 1;
     }
+
     link_node *current_link = self->user_list.head;
-    if (current_link == NULL)
-        printf("head is null\n");
-    printf("link count: %d\n", self->user_list.link_count);
     for (int i = 0; i < self->user_list.link_count; i++)
     {
-        printf("i = %d\n", i);
         int error = send(*(current_link->link->communication_socket), message, strlen(message)+1, 0);
         if (error == SOCKET_ERROR)
         {
             printf("sendMessage: send error no %d\n", WSAGetLastError());
             return 1;
         }
+        printf("sent\n");
         current_link = current_link->next;
     }
-    printf("made it to end of send func\n");
+    printf("exiting one send message round\n");
+    return 0;
 }
 
-int recieveMessage(link *sender)
+int recieveMessage(SOCKET communication_socket, char* username)
 {
     char message[256];
-    printf("listening for message\n");
-    int error = recv(*(sender->communication_socket), message, 256, 0);
+    int error = recv(communication_socket, message, 256, 0);
     if (error == SOCKET_ERROR)
     {
         printf("receiveMessage: recv error no %d\n", WSAGetLastError());
         return 1;
     }
-    printf("%s: %s\n", sender->user_2->username, message);
+    printf("\n%s: %s\n", username, message);
+    return 0;
 }
 
-void recieveThread(void *parameters)
+void recieveThread(void* parameters)
 {
-    link *sender = (link *)parameters;
+    struct receive_param *r = (struct receive_param *)parameters;
+    SOCKET communication_socket = r->sock;
+    char username[12];
+    strcpy(username, r->username);
+    printf("inside thread %s\n", username);
+  
     while (1)
     {
-        recieveMessage(sender);
+        if (recieveMessage(communication_socket, username))
+            break;
     }
+    free(r);
 }
 
-int startRecieveThreads(user_self *self, HANDLE *thread_array[16])
+int startRecieveThreads(user_self *self, HANDLE* thread_array[16])
 {
-    link_node *current_link = malloc(sizeof(link_node));
-    current_link = self->user_list.head;
+    struct receive_param *r = malloc(sizeof(struct receive_param));
+    link_node *current_link = self->user_list.head;
     for (int i = 0; i < self->user_list.link_count; i++)
     {
-        HANDLE current_thread = (HANDLE)_beginthread(recieveThread, 0, (void *)current_link);
-        *thread_array[i] = current_thread;
+        r->sock = *(current_link->link->communication_socket);
+        strcpy(r->username, current_link->link->user_2->username);
+        printf("startRecieve %s\n", r->username);
+        HANDLE current_thread = (HANDLE)_beginthread(recieveThread, 0, (void *)r);
+        thread_array[i] = &current_thread;
         current_link = current_link->next;
     }
 }
@@ -213,7 +223,7 @@ void terminateThreads(HANDLE **thread_array, int array_size)
 {
     for (int i = 0; i < array_size; i++)
     {
-        TerminateThread(*thread_array[i], 0);
+        TerminateThread(thread_array[i], 0);
     }
 }
 

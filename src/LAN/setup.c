@@ -79,7 +79,7 @@ int setupLinkSocketAccept(const int PORT_NUMBER, SOCKET *communication_socket)
         printf("communication socket could not be created. error no: %d\n", WSAGetLastError());
         return 1;
     }
-    closesocket(sock);
+    //closesocket(sock);
     return 0;
 
 }
@@ -250,6 +250,7 @@ void notifyNewUserThread(void* params)
     int number_of_users = b->number_of_users;
     int next_user_id = b->next_id;
 
+    free(params);
     notifyNewUser(ip_address, PORT_NUMBER, number_of_users, next_user_id);
 }
 
@@ -315,6 +316,7 @@ void addNewUser(user_self *self, char* username, int PORT_NUMBER, u_long ip_addr
 {
     user* new_user = malloc(sizeof(user));
     new_user->is_leader = 1;
+    new_user->user_id = self->next_user_id;
     strcpy(new_user->username, username);
 
     link* l = malloc(sizeof(link));

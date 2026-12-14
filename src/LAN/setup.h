@@ -19,7 +19,12 @@ struct broadcast_param {
     user_self *self;
     HANDLE *event_handle;
     HANDLE *thread;
+    
+};
 
+struct receive_param {
+    SOCKET sock;
+    char username[12];
 };
 
 // helper function to listen for udp broadcast from new user

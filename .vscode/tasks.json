@@ -8,8 +8,12 @@
                 "-fdiagnostics-color=always",
                 "-g",
                 "${file}",
+                "C:\\Users\\eden\\coding\\pictochat\\src\\LAN\\setup.c",
+                "C:\\Users\\eden\\coding\\pictochat\\src\\chat\\user.c",
                 "-o",
-                "${fileDirname}\\${fileBasenameNoExtension}.exe"
+                "${fileDirname}\\${fileBasenameNoExtension}.exe",
+                "-l",
+                "ws2_32"
             ],
             "options": {
                 "cwd": "${fileDirname}"
